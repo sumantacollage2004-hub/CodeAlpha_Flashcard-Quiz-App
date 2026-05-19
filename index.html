@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FlipIQ — Flashcard Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+      width: 100%;
+      max-width: 480px;
+      margin-top: 0.4rem;
+    }
+    .option-btn {
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.65rem 0.9rem;
+      border: 1.5px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+      line-height: 1.35;
+    }
+    .option-btn:hover:not(:disabled) {
+      background: rgba(91,141,238,0.12);
+      border-color: rgba(91,141,238,0.45);
+      transform: translateY(-1px);
+    }
+    .option-btn:disabled { cursor: default; }
+    .option-btn.correct {
+      background: rgba(76,175,125,0.18);
+      border-color: var(--correct);
+      color: #6ee8a8;
+    }
+    .option-btn.wrong {
+      background: rgba(224,92,110,0.18);
+      border-color: var(--wrong);
+      color: #f08090;
+    }
+    .option-label {
+      min-width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      letter-spacing: 0.04em;
+    }
+    .option-btn.correct .option-label { background: var(--correct); color: #fff; }
+    .option-btn.wrong   .option-label { background: var(--wrong);   color: #fff; }
+
+    .answer-strip {
+      display: none;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 1rem;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-top: 0.2rem;
+      max-width: 480px;
+      width: 100%;
+      letter-spacing: 0.03em;
+    }
+    .answer-strip.show { display: flex; }
+    .answer-strip.correct-strip {
+      background: rgba(76,175,125,0.14);
+      border: 1px solid rgba(76,175,125,0.3);
+      color: #6ee8a8;
+    }
+    .answer-strip.wrong-strip {
+      background: rgba(224,92,110,0.14);
+      border: 1px solid rgba(224,92,110,0.3);
+      color: #f08090;
+    }
+
+    .btn-next {
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #0d0f14;
+      background: linear-gradient(135deg, var(--accent), #d4a84b);
+      border: none;
+      border-radius: 50px;
+      padding: 0.75rem 2.4rem;
+      cursor: pointer;
+      display: none;
+      letter-spacing: 0.04em;
+      transition: transform 0.2s, box-shadow 0.2s;
+      box-shadow: 0 6px 22px rgba(232,201,122,0.35);
+    }
+    .btn-next.show { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .btn-next:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(232,201,122,0.45); }
+
+    .flip-hint { display: none !important; }
+    .scene { height: auto; min-height: 160px; }
+    .card  { min-height: 160px; }
+    .card-face { min-height: 160px; height: auto; position: relative; }
+    .card-back { display: none; }
+  </style>
+</head>
+<body>
+
+  <header class="header">
+    <div class="logo">Flip<span>IQ</span></div>
+    <div class="header-meta">
+      <div class="score-display">
+        <span class="score-label">Score</span>
+        <span class="score-value" id="scoreDisplay">0 / 0</span>
+      </div>
+      <button class="btn-restart" id="restartBtn">&#8634; Restart</button>
+    </div>
+  </header>
+
+  <div class="progress-container">
+    <div class="progress-bar" id="progressBar"></div>
+    <span class="progress-text" id="progressText">Card 1 of 8</span>
+  </div>
+
+  <main class="main">
+    <div class="category-badge" id="categoryBadge">Science &amp; Nature</div>
+
+    <div class="scene" id="scene">
+      <div class="card" id="card">
+        <div class="card-face card-front">
+          <div class="card-corner top-left"></div>
+          <div class="card-corner top-right"></div>
+          <div class="card-eyebrow">Question</div>
+          <p class="card-question" id="questionText">Loading...</p>
+          <div class="card-corner bottom-left"></div>
+          <div class="card-corner bottom-right"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="options-grid" id="optionsGrid"></div>
+    <div class="answer-strip" id="answerStrip"></div>
+    <button class="btn-next" id="btnNext">Next Card &#8594;</button>
+
+    <p class="keyboard-hint">Press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> to choose &middot; <kbd>Enter</kbd> to continue</p>
+  </main>
+
+  <div class="result-screen" id="resultScreen">
+    <div class="result-card">
+      <div class="result-trophy" id="resultTrophy">&#127942;</div>
+      <h2 class="result-title" id="resultTitle">Quiz Complete!</h2>
+      <p class="result-subtitle" id="resultSubtitle">You nailed it!</p>
+      <div class="result-stats">
+        <div class="stat-box">
+          <span class="stat-num" id="statCorrect">0</span>
+          <span class="stat-label">Correct</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-box">
+          <span class="stat-num" id="statWrong">0</span>
+          <span class="stat-label">Wrong</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-box">
+          <span class="stat-num" id="statPercent">0%</span>
+          <span class="stat-label">Score</span>
+        </div>
+      </div>
+      <button class="btn-play-again" id="playAgainBtn">Play Again</button>
+    </div>
+  </div>
+
+  <div class="bg-orb orb1"></div>
+  <div class="bg-orb orb2"></div>
+  <div class="bg-orb orb3"></div>
+
+  <script>
+  const flashcards = [
+    { category:"Science & Nature", question:"What is the powerhouse of the cell?", options:["Nucleus","Mitochondria","Ribosome","Golgi Apparatus"], correct:1 },
+    { category:"Science & Nature", question:"What planet is known as the Red Planet?", options:["Venus","Jupiter","Mars","Saturn"], correct:2 },
+    { category:"World History",    question:"In what year did World War II officially end?", options:["1943","1944","1945","1946"], correct:2 },
+    { category:"Mathematics",      question:"What is the value of Pi to two decimal places?", options:["3.12","3.14","3.16","3.18"], correct:1 },
+    { category:"Technology",       question:"What does 'HTTP' stand for?", options:["HyperText Transfer Protocol","High Tech Transfer Process","HyperText Transmission Path","Hybrid Transfer Text Protocol"], correct:0 },
+    { category:"Geography",        question:"What is the longest river in the world?", options:["Amazon","Yangtze","Mississippi","Nile"], correct:3 },
+    { category:"Literature",       question:"Who wrote the novel '1984'?", options:["Aldous Huxley","George Orwell","Ray Bradbury","Franz Kafka"], correct:1 },
+    { category:"Science & Nature", question:"What is the chemical symbol for Gold?", options:["Go","Gd","Au","Ag"], correct:2 }
+  ];
+
+  let currentIndex=0, correctCount=0, wrongCount=0, answered=false;
+  const labels=['A','B','C','D'];
+
+  const card         =document.getElementById('card');
+  const questionText =document.getElementById('questionText');
+  const categoryBadge=document.getElementById('categoryBadge');
+  const progressBar  =document.getElementById('progressBar');
+  const progressText =document.getElementById('progressText');
+  const scoreDisplay =document.getElementById('scoreDisplay');
+  const optionsGrid  =document.getElementById('optionsGrid');
+  const answerStrip  =document.getElementById('answerStrip');
+  const btnNext      =document.getElementById('btnNext');
+  const resultScreen =document.getElementById('resultScreen');
+
+  function loadCard(i){
+    const fc=flashcards[i];
+    answered=false;
+    card.style.animation='none'; card.offsetHeight;
+    card.style.animation='cardEntrance 0.55s cubic-bezier(0.4,0,0.2,1) both';
+    questionText.textContent=fc.question;
+    categoryBadge.textContent=fc.category;
+    progressBar.style.width=`${(i/flashcards.length)*100}%`;
+    progressText.textContent=`Card ${i+1} of ${flashcards.length}`;
+    scoreDisplay.textContent=`${correctCount} / ${correctCount+wrongCount}`;
+    answerStrip.className='answer-strip';
+    answerStrip.innerHTML='';
+    btnNext.className='btn-next';
+    optionsGrid.innerHTML='';
+    fc.options.forEach((opt,idx)=>{
+      const btn=document.createElement('button');
+      btn.className='option-btn';
+      btn.innerHTML=`<span class="option-label">${labels[idx]}</span>${opt}`;
+      btn.addEventListener('click',()=>selectOption(idx));
+      optionsGrid.appendChild(btn);
+    });
+  }
+
+  function selectOption(chosen){
+    if(answered) return;
+    answered=true;
+    const fc=flashcards[currentIndex];
+    const btns=optionsGrid.querySelectorAll('.option-btn');
+    btns.forEach((btn,i)=>{
+      btn.disabled=true;
+      if(i===fc.correct) btn.classList.add('correct');
+      else if(i===chosen) btn.classList.add('wrong');
+    });
+    if(chosen===fc.correct){
+      correctCount++;
+      answerStrip.className='answer-strip correct-strip show';
+      answerStrip.innerHTML=`&#10003;&nbsp;&nbsp;Correct!&nbsp;&nbsp;<span style="opacity:0.7;font-weight:400">${fc.options[fc.correct]}</span>`;
+    } else {
+      wrongCount++;
+      answerStrip.className='answer-strip wrong-strip show';
+      answerStrip.innerHTML=`&#10007;&nbsp;&nbsp;Wrong! Correct answer:&nbsp;<span style="font-weight:400">${fc.options[fc.correct]}</span>`;
+    }
+    scoreDisplay.textContent=`${correctCount} / ${correctCount+wrongCount}`;
+    btnNext.className='btn-next show';
+  }
+
+  function nextCard(){
+    if(!answered) return;
+    currentIndex+1<flashcards.length ? loadCard(++currentIndex) : showResults();
+  }
+
+  function showResults(){
+    const pct=Math.round((correctCount/flashcards.length)*100);
+    document.getElementById('statCorrect').textContent=correctCount;
+    document.getElementById('statWrong').textContent=wrongCount;
+    document.getElementById('statPercent').textContent=pct+'%';
+    progressBar.style.width='100%'; progressText.textContent='Complete!';
+    const t=document.getElementById('resultTrophy'),ti=document.getElementById('resultTitle'),su=document.getElementById('resultSubtitle');
+    if(pct===100){t.textContent='🏆';ti.textContent='Perfect Score!';su.textContent='Absolutely flawless!';}
+    else if(pct>=75){t.textContent='🌟';ti.textContent='Great Job!';su.textContent='You really know your stuff.';}
+    else if(pct>=50){t.textContent='👍';ti.textContent='Not Bad!';su.textContent="Keep studying and you'll ace it!";}
+    else{t.textContent='📚';ti.textContent='Keep Practicing!';su.textContent="Learning takes time — you've got this!";}
+    resultScreen.classList.add('show');
+  }
+
+  function restart(){currentIndex=0;correctCount=0;wrongCount=0;resultScreen.classList.remove('show');loadCard(0);}
+
+  btnNext.addEventListener('click',nextCard);
+  document.getElementById('restartBtn').addEventListener('click',restart);
+  document.getElementById('playAgainBtn').addEventListener('click',restart);
+  document.addEventListener('keydown',e=>{
+    if(resultScreen.classList.contains('show')) return;
+    if(['1','2','3','4'].includes(e.key)) selectOption(parseInt(e.key)-1);
+    if(e.key==='Enter') nextCard();
+  });
+
+  loadCard(0);
+  </script>
+</body>
+</html>
